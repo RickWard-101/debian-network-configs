@@ -146,6 +146,7 @@ net.ipv4.ip_forward=1
 close and save it by doing sudo `sysctl --system` or `sudo sysctl -p`
 
 Activate NAT to the interface with exit to WAN (internet this case):
+(replace WAN interface with your actual interface name, e.g. eth0)
 ```
 sudo iptables -A FORWARD -i <LAN-if> -o <WAN-if> -m state --state RELATED,ESTABLISHED -j ACCEPT
 sudo iptables -A FORWARD -i <LAN-if> -o <WAN-if> -j ACCEPT
@@ -288,4 +289,4 @@ sudo systemctl restart dnsmasq
 Setting port=0 turns off dnsmasq's internal DNS server
 while keeping its DHCP server active.
 
-If sudo systemctl restart bind9 is not working do `sudo systemctl status bind9` and check logs with `journalctl -u bind9` 
+If sudo systemctl restart bind9 is not working do `sudo systemctl status bind9` and check logs with `journalctl -u bind9` .

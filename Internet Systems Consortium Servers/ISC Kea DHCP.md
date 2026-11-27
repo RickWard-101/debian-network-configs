@@ -15,16 +15,15 @@ sudo apt update && sudo apt install kea-dhcp4-server -y
 
 Configuration file is located at `/etc/kea/kea-dhcp4.conf.` Make sure to make a backup.
 
-The core configuration file defines the listening interface, lease backend, lease times, and network subnets. 
-Open kea-dhcp4-server and replace the default configuration with the following clean and commented (//) JSON block:
+The core configuration file defines the listening interface, lease backend, lease times, and network subnets.
+Open kea-dhcp4-server and replace the default configuration with the following clean JSON block: 
 
 ```
 {
   "Dhcp4": {
-    
     // Bind the DHCP daemon strictly to the internal LAN interface
     "interfaces-config": {
-      "interfaces": [ "enp2s0" ] 
+      "interfaces": [ "enp2s0" ]
     },
 
     // Lease backend database (stores active leases locally in a CSV file)
@@ -43,8 +42,8 @@ Open kea-dhcp4-server and replace the default configuration with the following c
     "subnet4": [
       {
         "id": 1,
-        "subnet": "10.0.0.1/24",
-        
+        "subnet": "10.0.0.0/24",
+
         // Dynamic IP assignment pool (leaves lower IPs free for static servers)
         "pools": [
           { "pool": "10.0.0.10 - 10.0.0.100" }
@@ -52,18 +51,9 @@ Open kea-dhcp4-server and replace the default configuration with the following c
 
         // Network options injected into client DHCP offers
         "option-data": [
-          {
-            "name": "routers",
-            "data": "10.0.0.1"
-          },
-          {
-            "name": "domain-name-servers",
-            "data": "10.0.0.1"
-          },
-          {
-            "name": "domain-name",
-            "data": "example.com"
-          }
+          { "name": "routers", "data": "10.0.0.1" },
+          { "name": "domain-name-servers", "data": "10.0.0.1" },
+          { "name": "domain-name", "data": "example.com" }
         ]
       }
     ]
@@ -116,8 +106,11 @@ net.ipv4.ip_forward=1
 close and save it.
 
 Activate NAT to the interface with exit to WAN (internet this case):
+(replace WAN interface with your actual interface name, e.g. enp1s0) 
 ```
-sudo iptables -t nat -A POSTROUTING -o (WAN interface) -j MASQUERADE
+ssudo iptables -A FORWARD -i enp2s0 -o enp1s0 -m state --state RELATED,ESTABLISHED -j ACCEPT
+sudo iptables -A FORWARD -i enp2s0 -o enp1s0 -j ACCEPT
+sudo iptables -t nat -A POSTROUTING -o enp1s0 -j MASQUERADE
 ```
 To save rules after reboot on Debian must do:
 ```
@@ -157,5 +150,6 @@ How to fix? Test the BIND9 server directly and verify authoritative responses (a
 dig @100.100.100.1 domain.net
 ```
 
-And that's it. Use journalctl to check info on kea DHCP in real time. Quick adventure, make a bash file to transfer all of journal data into a txt file.
-
+And that's it. Use journalctl to check info on kea DHCP in real time:
+`sudo journalctl -f -u kea-dhcp4-server`
+Quick adventure, make a bash file to transfer all of journal data into a txt file.
