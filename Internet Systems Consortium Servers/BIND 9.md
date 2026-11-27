@@ -11,7 +11,7 @@ Directory for this files are at `/etc/bind/`
 
 **named.conf**: The main configuration file that includes other configuration files like 
 `named.conf.local` and `named.conf.options`. It also specifies where to find the root hints 
-(`named.cinf.root-hints`). 
+(`named.root-hints`). 
   
 **named.conf.local**: This is where you define your DNS zones. You will create forward and 
 reverse DNS zones here.
@@ -19,7 +19,7 @@ reverse DNS zones here.
 **named.conf.options**: Contains global settings for the BIND server, such as listening 
 interfaces and logging. Tells bind9 where to find files.
    
-**named.cinf.root-hints**: Lists the root DNS servers necessary for resolving domains 
+**named.root-hints**: Lists the root DNS servers necessary for resolving domains 
 outside your local network.
    
 **rndc.key**: Used for remote control of the BIND server, allowing you to manage it over 
@@ -53,20 +53,19 @@ Forward Zone: map example.com names to IPs
 zone "example.com" IN {
          type master;
          file "db.example.com";
-         allow-transfer { 192.168.122.122; };
      };
 ```
 
-Reverse Zone: map 10.0.0.1.x IPs to names
+Reverse Zone: 10.0.0.1.x to names
 ```
 zone "0.0.10.IN-ADDR.ARPA" IN {
          type master;
          file "db.10.0.0";
-         allow-transfer { 192.168.122.122; };
      };
 ```
 This tells BIND9: "I am the Master authority for example.com and 
-10.0.0.x. Here are the paths to the database files where my records are stored."
+10.0.0.x. Here are the paths to the database files where my records are stored." 
+If you setup the secondary master put `allow-transfer { 192.168.122.122; };`
 
 Create the Forward Zone Database, name to ip. (RECORDS):
 ```
@@ -132,26 +131,26 @@ If both zone checks output OK, restart BIND9:
 ```
 sudo systemctl restart bind9
 ```
-__instalation is finish but we need to forward it or make it be recursive__
+__installation is finish but we need to forward it or make it be recursive__
 
 Before going into that, we need our clients to be able to acess the internet.
 For that activate forward of IP on kernel:
 ```   
 sudo sysctl -w net.ipv4.ip_forward=1
 ```
-then open sysctl.conf
-```
-sudo vim /etc/sysctl.conf
-```
-Inside the conf file write:
+then open sysctl.conf at `/etc/sysctl.conf` and 
+inside the file write:
 ```
 net.ipv4.ip_forward=1
 ```
-close and save it.
+close and save it by doing sudo `sysctl --system` or `sudo sysctl -p`
 
 Activate NAT to the interface with exit to WAN (internet this case):
 ```
-sudo iptables -t nat -A POSTROUTING -o (WAN interface) -j MASQUERADE
+sudo iptables -A FORWARD -i <LAN-if> -o <WAN-if> -m state --state RELATED,ESTABLISHED -j ACCEPT
+sudo iptables -A FORWARD -i <LAN-if> -o <WAN-if> -j ACCEPT
+sudo iptables -t nat -A POSTROUTING -o <WAN-if> -j MASQUERADE
+
 ```
 To save rules after reboot on Debian must do:
 ```
@@ -169,7 +168,7 @@ Run a forward and reverse lookup against your/this config router's BIND9 service
 
 Test Forward DNS 
 ```	
-dig @10.0.0.1 router.example.com 
+dig @10.0.0.1 example.com 
 ```
 Test Reverse DNS
 ```	
@@ -178,7 +177,7 @@ dig @10.0.0.1 -x 10.0.0.2 +short
 
 Now configure Upstream Forwarders in BIND9. 
  
-# FOR SECURITY REASONS DON'T USE FORWARDER | RECURSIVE BELLOW!
+# FOR SECURITY REASONS DON'T USE FORWARDER | RECURSIVE BELOW!
  
  __FORWARDER (RELAY MODE)__
 This will Enables public internet DNS resolution because right now, BIND9 only knows about example.com.
@@ -191,7 +190,7 @@ back to `named.conf.options`, open it and find the forwarders block, uncomment i
 ```
 acl trusted {
     127.0.0.1;
-    10.0.0.0/24;    # Change to match your local network subnet
+    10.0.0.0/24;   
 };
 
 options {
@@ -210,8 +209,7 @@ options {
 
     // Security Hardening
     dnssec-validation auto;
-    listen-on-v6 { any; };
-    listen-on { any; };
+    listen-on { 10.0.0.1; };
     
     // Hide version for security
     version "none";
@@ -225,7 +223,7 @@ sudo systemctl restart bind9
 ```
 Verify external resolution:
 
-dig @10.0.0.1 google.com +short
+`dig @10.0.0.1 google.com +short` 
 
 It should return public IP addresses for Google!
  
@@ -252,7 +250,7 @@ options {
     forwarders {};
     
     dnssec-validation auto;
-    listen-on-v6 { any; };
+    listen-on { 10.0.0.1; };
     
     listen-on { any; };
     version "none";
@@ -290,4 +288,4 @@ sudo systemctl restart dnsmasq
 Setting port=0 turns off dnsmasq's internal DNS server
 while keeping its DHCP server active.
 
-If sudo systemctl restart named is not working then remove the logs from `named.conf.options` .
+If sudo systemctl restart bind9 is not working do `sudo systemctl status bind9` and check logs with `journalctl -u bind9` 
